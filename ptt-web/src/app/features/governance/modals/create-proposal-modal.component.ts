@@ -303,20 +303,22 @@ export class CreateProposalModalComponent {
       }
 
       this.stateService.showToast('Đang gửi đề xuất HĐQT lên blockchain...', 'warning');
-      const gasOverrides = await this.stateService.getGasOverrides(signer);
+      const targetChainId = Number(comp.chain_id || this.stateService.configuredChainId());
       
       const delaySeconds = 0;
       const durationSeconds = this.newProposal.expiration_days * 86400;
 
-      // 2. Gọi contract createProposal
-      const tx = await govContract['createProposal'](
-        target,
-        value,
-        calldata,
-        this.newProposal.title,
-        delaySeconds,
-        durationSeconds,
-        gasOverrides
+      const tx = await this.stateService.executeContractTx(
+        (overrides) => govContract['createProposal'](
+          target,
+          value,
+          calldata,
+          this.newProposal.title,
+          delaySeconds,
+          durationSeconds,
+          overrides
+        ),
+        { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
       );
 
       this.stateService.showToast('Giao dịch đang chờ xác nhận từ blockchain...', 'warning');
@@ -358,7 +360,7 @@ export class CreateProposalModalComponent {
       // Để backend tính threshold đúng và UI hiển thị chữ ký đúng
       try {
         const signMessage = `Approve Proposal #${createResponse.proposal_id} for ${comp.name}\nType: ${this.newProposal.type}\nVal: ${value}`;
-        const autoSig = await signer.signMessage(signMessage);
+        const autoSig = await this.stateService.signMessage(signMessage);
 
         let onchainThreshold = 1;
         try {

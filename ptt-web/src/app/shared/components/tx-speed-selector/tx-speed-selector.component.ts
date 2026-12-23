@@ -19,4 +19,11 @@ export class TxSpeedSelectorComponent {
     { value: 'fast', label: 'Nhanh' },
     { value: 'custom', label: 'Tùy chọn' }
   ];
+
+  public onMultiplierChange(val: string | number | null | undefined): void {
+    const parsed = Number(val);
+    if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 10) {
+      this.stateService.gasMultiplier.set(parsed);
+    }
+  }
 }

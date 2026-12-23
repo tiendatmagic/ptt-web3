@@ -407,17 +407,17 @@ export class GovernanceComponent implements OnInit {
       const message = `Approve Proposal #${proposal.id} for ${comp.name}\nType: ${proposal.type}\nVal: ${proposal.params?.value || 0}`;
       const signer = await this.stateService.getSigner();
 
-      // 1. Ký thông điệp off-chain để lưu trử trên Backend
-      const signature = await signer.signMessage(message);
+      const signature = await this.stateService.signMessage(message);
 
-      // 2. Thực hiện giao dịch ký duyệt on-chain
-      // Nếu đã ký on-chain rồi (trường hợp người tạo proposal) thì bỏ qua bước này
       let alreadySignedOnChain = false;
       try {
         this.stateService.showToast('Vui lòng xác nhận giao dịch ký duyệt trên ví MetaMask...', 'warning');
         const govContract = new Contract(comp.governance_address, BOARD_GOVERNANCE_ABI, signer);
-        const gasOverrides = await this.stateService.getGasOverrides(signer);
-        const tx = await govContract['signProposal'](onchainId, gasOverrides);
+        const targetChainId = Number(comp.chain_id || this.stateService.configuredChainId());
+        const tx = await this.stateService.executeContractTx(
+          (overrides) => govContract['signProposal'](onchainId, overrides),
+          { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+        );
         this.stateService.showToast('Giao dịch ký duyệt đã gửi. Chờ xác nhận từ mạng lưới...', 'warning');
         await tx.wait();
       } catch (onChainErr: any) {
@@ -500,8 +500,11 @@ export class GovernanceComponent implements OnInit {
       let receipt: any = null;
       try {
         this.stateService.showToast('Đang gửi giao dịch execute on-chain...', 'warning');
-        const gasOverrides = await this.stateService.getGasOverrides(signer);
-        const tx = await govContract['executeProposal'](onchainId, gasOverrides);
+        const targetChainId = Number(comp.chain_id || this.stateService.configuredChainId());
+        const tx = await this.stateService.executeContractTx(
+          (overrides) => govContract['executeProposal'](onchainId, overrides),
+          { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+        );
         this.stateService.showToast('Giao dịch thực thi đang chờ xác nhận...', 'warning');
         receipt = await tx.wait();
         txHash = tx.hash;

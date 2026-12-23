@@ -706,9 +706,8 @@ export class InvestComponent implements OnInit {
       const tokenAmount = ethers.parseEther(String(this.buyAmount()));
       const pricePerToken = ethers.parseUnits(round.price, round.paymentTokenDecimals);
       const cost = (tokenAmount * pricePerToken) / ethers.parseEther('1');
-      const gasOverrides = await this.stateService.web3Service.getGasOverrides();
-
       const isERC20 = round.paymentToken !== ethers.ZeroAddress;
+      const targetChainId = Number(company.chain_id || this.stateService.configuredChainId());
 
       if (isERC20) {
         const tokenContract = new ethers.Contract(round.paymentToken, ERC20_ABI, signer);
@@ -718,17 +717,26 @@ export class InvestComponent implements OnInit {
         const allowance = await tokenContract['allowance'](this.walletAddress(), company.funding_address);
         if (allowance < cost) {
           this.stateService.showToast(`Vui lòng phê duyệt (Approve) chi tiêu ${formattedCost} ${round.paymentTokenSymbol}...`, 'warning');
-          const appTx = await tokenContract['approve'](company.funding_address, cost, gasOverrides);
+          const appTx = await this.stateService.executeContractTx(
+            (overrides) => tokenContract['approve'](company.funding_address, cost, overrides),
+            { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+          );
           await appTx.wait();
         }
 
         this.stateService.showToast(`Đang gửi giao dịch mua ${this.stateService.currentCompanyTokenSymbol()} (${formattedCost} ${round.paymentTokenSymbol})...`, 'warning');
-        const tx = await funding['buyShares'](round.id, tokenAmount, gasOverrides);
+        const tx = await this.stateService.executeContractTx(
+          (overrides) => funding['buyShares'](round.id, tokenAmount, overrides),
+          { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+        );
         await tx.wait();
       } else {
         const formattedCost = ethers.formatEther(cost);
         this.stateService.showToast(`Chi phí cần thanh toán: ${formattedCost} BNB. Đang gửi giao dịch...`, 'warning');
-        const tx = await funding['buyShares'](round.id, tokenAmount, { ...gasOverrides, value: cost });
+        const tx = await this.stateService.executeContractTx(
+          (overrides) => funding['buyShares'](round.id, tokenAmount, { ...overrides, value: cost }),
+          { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+        );
         await tx.wait();
       }
 
@@ -792,9 +800,7 @@ export class InvestComponent implements OnInit {
         [userAddress, company.token_address, amountWei, priceWei, nonce, deadline]
       );
 
-      // 2. Ký ví thông điệp hash này
-      const signer = await this.stateService.web3Service.getSigner();
-      const signature = await signer.signMessage(ethers.getBytes(messageHash));
+      const signature = await this.stateService.signMessage(ethers.getBytes(messageHash));
       const signatureFull = `${signature}_${nonce.toString()}_${deadline.toString()}`;
 
       // 3. Gửi lên Backend để xếp hàng và chạy Matcher Engine
@@ -870,10 +876,13 @@ export class InvestComponent implements OnInit {
     try {
       const signer = await this.stateService.web3Service.getSigner();
       const funding = new ethers.Contract(company.funding_address, FUNDING_MANAGER_ABI, signer);
-      const gasOverrides = await this.stateService.web3Service.getGasOverrides();
+      const targetChainId = Number(company.chain_id || this.stateService.configuredChainId());
 
       this.stateService.showToast(`Đang thực hiện nhận cổ tức đợt #${round.id} (${round.name})...`, 'warning');
-      const tx = await funding['claimDividend'](round.id, gasOverrides);
+      const tx = await this.stateService.executeContractTx(
+        (overrides) => funding['claimDividend'](round.id, overrides),
+        { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+      );
       await tx.wait();
 
       this.stateService.showToast(`Đã nhận thành công ${this.formatNumber(round.claimableAmount)} ${round.dividendTokenSymbol} từ đợt #${round.id}!`, 'success');

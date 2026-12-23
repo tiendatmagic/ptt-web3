@@ -18,16 +18,14 @@ export class ThemeService {
   }
 
   private initTheme() {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
     
-    // Đọc theme đã lưu từ localStorage
     const savedTheme = localStorage.getItem('theme_mode') as 'light' | 'dark' | 'auto' | null;
     
-    // Khởi tạo MediaQuery
-    this.mediaQueryList = window.matchMedia('(prefers-color-scheme: dark)');
-    
-    // Lắng nghe sự thay đổi theme của hệ thống
-    this.mediaQueryList.addEventListener('change', this.handleSystemThemeChange);
+    if (typeof window.matchMedia === 'function') {
+      this.mediaQueryList = window.matchMedia('(prefers-color-scheme: dark)');
+      this.mediaQueryList.addEventListener?.('change', this.handleSystemThemeChange);
+    }
 
     if (savedTheme === 'light') {
       this.setThemeMode('light');
@@ -58,7 +56,7 @@ export class ThemeService {
   // Đặt chế độ theme
   public setThemeMode(mode: 'light' | 'dark' | 'auto') {
     this.themeMode.set(mode);
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
       localStorage.setItem('theme_mode', mode);
     }
 

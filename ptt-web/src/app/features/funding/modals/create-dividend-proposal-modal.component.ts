@@ -428,21 +428,23 @@ export class CreateDividendProposalModalComponent implements OnInit {
       ]);
 
       this.stateService.showToast('Vui lòng xác nhận giao dịch gửi đề xuất lên HĐQT qua MetaMask...', 'warning');
-      const gasOverrides = await this.stateService.getGasOverrides(signer);
+      const targetChainId = Number(comp.chain_id || this.stateService.configuredChainId());
       
       const delaySeconds = 0;
       const durationSeconds = this.newDividend.expiration_days * 86400;
       const proposalTitle = `Chia cổ tức: ${this.newDividend.name}`;
 
-      // 1. Send transaction to create board proposal
-      const tx = await govContract['createProposal'](
-        target,
-        value,
-        calldata,
-        proposalTitle,
-        delaySeconds,
-        durationSeconds,
-        gasOverrides
+      const tx = await this.stateService.executeContractTx(
+        (overrides) => govContract['createProposal'](
+          target,
+          value,
+          calldata,
+          proposalTitle,
+          delaySeconds,
+          durationSeconds,
+          overrides
+        ),
+        { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
       );
 
       this.stateService.showToast('Giao dịch đang chờ xác nhận từ mạng lưới...', 'warning');

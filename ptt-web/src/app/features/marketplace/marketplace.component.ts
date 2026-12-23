@@ -324,9 +324,7 @@ export class MarketplaceComponent implements OnInit {
 
       this.stateService.isLoading.set(true);
 
-      // 2. Ký ví thông điệp hash này
-      const signer = await this.stateService.getSigner();
-      const signature = await signer.signMessage(ethers.getBytes(messageHash));
+      const signature = await this.stateService.signMessage(ethers.getBytes(messageHash));
       const signatureFull = `${signature}_${nonce.toString()}_${deadline.toString()}`;
 
       // 3. Gửi lên Backend để xếp hàng và chạy Matcher Engine
@@ -418,9 +416,8 @@ export class MarketplaceComponent implements OnInit {
       const priceWei = ethers.parseUnits(String(trade.price), token.decimals); // Decimals của USDT/USDC (thường là 18 hoặc 6)
       const amountWei = ethers.parseEther(String(trade.amount)); // Cổ phần 18 decimals
 
-      const gasOverrides = await this.stateService.getGasOverrides(signer);
+      const targetChainId = Number(comp.chain_id || this.stateService.configuredChainId());
 
-      // Build parameters object (struct TradeParams) matching smart contract executeTrade
       const tradeParams = {
         token: comp.token_address,
         paymentToken: trade.payment_token_address || token.address,
@@ -436,8 +433,10 @@ export class MarketplaceComponent implements OnInit {
         sellerSig: sellerSig
       };
 
-      // Gọi hàm executeTrade on-chain của hợp đồng Marketplace
-      const tx = await marketContract['executeTrade'](tradeParams, gasOverrides);
+      const tx = await this.stateService.executeContractTx(
+        (overrides) => marketContract['executeTrade'](tradeParams, overrides),
+        { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+      );
 
       this.stateService.showToast('Giao dịch Settle đã gửi. Đang xác nhận...', 'warning');
       const receipt = await tx.wait();

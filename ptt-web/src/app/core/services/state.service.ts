@@ -1,5 +1,5 @@
 import { Injectable, inject, computed, signal, effect, untracked } from '@angular/core';
-import { Web3Service } from './web3.service';
+import { Web3Service, ExecuteTxOptions } from './web3.service';
 import { UiStateService } from './ui-state.service';
 import { ThemeService } from './theme.service';
 import { ToastService } from './toast.service';
@@ -210,9 +210,7 @@ export class StateService {
         return;
       }
 
-      // 2. Yêu cầu ví ký thông điệp challenge
-      const signer = await this.web3Service.getSigner();
-      const signature = await signer.signMessage(challenge.message);
+      const signature = await this.web3Service.signMessage(challenge.message);
 
       if (!checkValid()) {
         console.warn(`[Auth] Bỏ qua loginWithWeb3 sau khi ký cho runId ${runId}`);
@@ -412,15 +410,39 @@ export class StateService {
     await this.web3Service.switchNetwork(chainId);
   }
 
-  public async getSigner() {
-    return await this.web3Service.getSigner();
+  public async getSigner(targetChainId?: number | string) {
+    return await this.web3Service.getSigner(targetChainId);
+  }
+
+  public async signMessage(message: string | Uint8Array): Promise<string> {
+    return await this.web3Service.signMessage(message);
   }
 
   public getProvider() {
     return this.web3Service.getProvider();
   }
 
-  public async getGasOverrides(signer?: any) {
-    return await this.web3Service.getGasOverrides(signer);
+  public async getGasOverrides(signer?: any, targetChainId?: number | string) {
+    return await this.web3Service.getGasOverrides(signer, targetChainId);
+  }
+
+  public formatWeb3Error(err: any, context: 'tx' | 'sign' = 'tx'): string {
+    return this.web3Service.formatWeb3Error(err, context);
+  }
+
+  public async sendNativeTransaction(
+    to: string,
+    amountEth: string,
+    targetChainId?: number,
+    gasOverrides?: { gasPrice?: bigint | number | string; maxFeePerGas?: bigint | number | string; maxPriorityFeePerGas?: bigint | number | string }
+  ): Promise<{ hash: string }> {
+    return await this.web3Service.sendNativeTransaction(to, amountEth, targetChainId, gasOverrides);
+  }
+
+  public async executeContractTx(
+    txPromiseOrFn: Promise<any> | ((overrides: any) => Promise<any>),
+    options?: ExecuteTxOptions
+  ): Promise<any> {
+    return await this.web3Service.executeContractTx(txPromiseOrFn, options);
   }
 }

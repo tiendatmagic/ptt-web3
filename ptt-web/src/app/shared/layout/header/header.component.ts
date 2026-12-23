@@ -11,6 +11,7 @@ import { ButtonComponent } from '@shared/components/button/button.component';
 import { LogoComponent } from '@shared/components/logo/logo.component';
 import { ThemeSwitcherComponent } from '@shared/components/theme-switcher/theme-switcher.component';
 import { TxSpeedSelectorComponent } from '@shared/components/tx-speed-selector/tx-speed-selector.component';
+import { NetworkSelectorComponent } from '@shared/components/network-selector/network-selector.component';
 import { ShortAddressPipe } from '@shared/pipes/short-address.pipe';
 import { POPULAR_CHAINS } from '@core/utils/blockchain.utils';
 
@@ -29,6 +30,7 @@ import { POPULAR_CHAINS } from '@core/utils/blockchain.utils';
     LogoComponent,
     ThemeSwitcherComponent,
     TxSpeedSelectorComponent,
+    NetworkSelectorComponent,
     ShortAddressPipe,
   ],
   templateUrl: './header.component.html',
@@ -47,26 +49,13 @@ export class HeaderComponent {
   public stateService = inject(StateService);
   private modalService = inject(ModalService);
 
-  // Trạng thái hiển thị dropdown ví
   public showDropdown = signal(false);
 
-  // Trạng thái hiển thị dropdown chọn mạng nhanh
-  public showNetworkDropdown = signal(false);
-
-  // Trạng thái hiển thị dropdown chọn doanh nghiệp
   public showCompanyDropdown = signal(false);
 
   public toggleDropdown(event: Event) {
     event.stopPropagation();
     this.showDropdown.update((prev) => !prev);
-    this.showNetworkDropdown.set(false);
-    this.showCompanyDropdown.set(false);
-  }
-
-  public toggleNetworkDropdown(event: Event) {
-    event.stopPropagation();
-    this.showNetworkDropdown.update((prev) => !prev);
-    this.showDropdown.set(false);
     this.showCompanyDropdown.set(false);
   }
 
@@ -74,7 +63,6 @@ export class HeaderComponent {
     event.stopPropagation();
     this.showCompanyDropdown.update((prev) => !prev);
     this.showDropdown.set(false);
-    this.showNetworkDropdown.set(false);
   }
 
   public copyAddress(event: Event) {
@@ -105,30 +93,16 @@ export class HeaderComponent {
     this.showDropdown.set(false);
   }
 
-  // Đóng tất cả dropdown khi click ra ngoài
   public clickOut() {
     this.showDropdown.set(false);
-    this.showNetworkDropdown.set(false);
     this.showCompanyDropdown.set(false);
   }
 
-  // Mở modal chi tiết ví và dừng nổi bọt sự kiện
   public openAccountModal(event: Event) {
     event.stopPropagation();
-    // Đóng dropdown trước để phần tử bị loại bỏ khỏi DOM trước khi modal AppKit mở ra
     this.showDropdown.set(false);
     setTimeout(async () => {
       await this.stateService.openAccountModal();
-    }, 100);
-  }
-
-  // Chuyển mạng nhanh và dừng nổi bọt sự kiện
-  public switchNetwork(event: Event, chainId: number) {
-    event.stopPropagation();
-    // Đóng dropdown trước để tránh xung đột DOM
-    this.showNetworkDropdown.set(false);
-    setTimeout(async () => {
-      await this.stateService.switchNetwork(chainId);
     }, 100);
   }
 

@@ -8,6 +8,8 @@ import {
 import { ModalRef, MODAL_DATA, ModalConfig, ConfirmConfig } from './modal-ref';
 import { ModalWrapperComponent } from '@shared/components/modal/modal-wrapper.component';
 import { ConfirmModalComponent } from '@shared/components/confirm-modal/confirm-modal.component';
+import { TxSuccessModalComponent } from '@shared/components/tx-success-modal/tx-success-modal.component';
+import { TxSuccessModalData } from '@shared/components/tx-success-modal/tx-success-modal.types';
 
 @Injectable({
   providedIn: 'root'})
@@ -70,6 +72,16 @@ export class ModalService {
       closeOnBackdropClick: config.closeOnBackdropClick ?? true,
       showHeader: false,
       data: config
+    });
+  }
+
+  showTransactionSuccess(data: TxSuccessModalData): ModalRef<void> {
+    return this.open(TxSuccessModalComponent, {
+      title: data.title || 'Giao dịch đã được gửi',
+      size: 'md',
+      closeOnBackdropClick: true,
+      showHeader: false,
+      data
     });
   }
 }

@@ -164,8 +164,11 @@ export class KycComponent implements OnInit {
           const tokenContract = new Contract(comp.token_address, [
             'function setWhitelisted(address account, bool status) external'
           ], signer);
-          const gasOverrides = await this.stateService.getGasOverrides(signer);
-          const tx = await tokenContract['setWhitelisted'](walletAddress, true, gasOverrides);
+          const targetChainId = Number(comp.chain_id || this.stateService.configuredChainId());
+          const tx = await this.stateService.executeContractTx(
+            (overrides) => tokenContract['setWhitelisted'](walletAddress, true, overrides),
+            { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+          );
           await tx.wait();
           this.stateService.showToast('Duyệt KYC & Whitelist on-chain thành công!', 'success');
         } catch (onChainErr: any) {
@@ -219,8 +222,11 @@ export class KycComponent implements OnInit {
           const tokenContract = new Contract(comp.token_address, [
             'function setWhitelisted(address account, bool status) external'
           ], signer);
-          const gasOverrides = await this.stateService.getGasOverrides(signer);
-          const tx = await tokenContract['setWhitelisted'](walletAddress, false, gasOverrides);
+          const targetChainId = Number(comp.chain_id || this.stateService.configuredChainId());
+          const tx = await this.stateService.executeContractTx(
+            (overrides) => tokenContract['setWhitelisted'](walletAddress, false, overrides),
+            { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+          );
           await tx.wait();
           this.stateService.showToast('Từ chối KYC & Xóa Whitelist on-chain thành công!', 'success');
         } catch (onChainErr: any) {
@@ -287,20 +293,22 @@ export class KycComponent implements OnInit {
         "function setBlacklistedBatch(address[] calldata accounts, bool status) external"
       ];
       const tokenContract = new Contract(comp.token_address, equityTokenAbi, signer);
-      const gasOverrides = await this.stateService.getGasOverrides(signer);
-
+      const targetChainId = Number(comp.chain_id || this.stateService.configuredChainId());
       const actionType = this.batchAction();
-      let tx: any;
 
-      if (actionType === 'whitelist') {
-        tx = await tokenContract['setWhitelistedBatch'](uniqueAddresses, true, gasOverrides);
-      } else if (actionType === 'remove_whitelist') {
-        tx = await tokenContract['setWhitelistedBatch'](uniqueAddresses, false, gasOverrides);
-      } else if (actionType === 'blacklist') {
-        tx = await tokenContract['setBlacklistedBatch'](uniqueAddresses, true, gasOverrides);
-      } else if (actionType === 'remove_blacklist') {
-        tx = await tokenContract['setBlacklistedBatch'](uniqueAddresses, false, gasOverrides);
-      }
+      const tx = await this.stateService.executeContractTx(
+        (overrides) => {
+          if (actionType === 'whitelist') {
+            return tokenContract['setWhitelistedBatch'](uniqueAddresses, true, overrides);
+          } else if (actionType === 'remove_whitelist') {
+            return tokenContract['setWhitelistedBatch'](uniqueAddresses, false, overrides);
+          } else if (actionType === 'blacklist') {
+            return tokenContract['setBlacklistedBatch'](uniqueAddresses, true, overrides);
+          }
+          return tokenContract['setBlacklistedBatch'](uniqueAddresses, false, overrides);
+        },
+        { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+      );
 
       this.stateService.showToast('Giao dịch batch đang chờ xác nhận từ mạng lưới...', 'warning');
       await tx.wait();

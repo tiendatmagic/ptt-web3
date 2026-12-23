@@ -186,10 +186,9 @@ export class FundingComponent implements OnInit {
       const cost = (tokenAmount * BigInt(price)) / 1000000000000000000n;
 
       const isERC20 = paymentToken !== ethers.ZeroAddress;
-      const gasOverrides = await this.stateService.getGasOverrides(signer);
+      const targetChainId = Number(comp.chain_id || this.stateService.configuredChainId());
 
       if (isERC20) {
-        // FLOW THANH TOÁN BẰNG TOKEN ERC20
         const tokenContract = new Contract(paymentToken, ERC20_ABI, signer);
         const [tokenSymbol, tokenDecimals] = await Promise.all([
           tokenContract['symbol'](),
@@ -199,32 +198,32 @@ export class FundingComponent implements OnInit {
         const formattedCost = ethers.formatUnits(cost, tokenDecimals);
         this.stateService.showToast(`Kiểm tra quyền sử dụng ${tokenSymbol}...`, 'warning');
 
-        // Kiểm tra allowance hiện tại
         const allowance = await tokenContract['allowance'](userAddress, comp.funding_address);
         if (BigInt(allowance) < cost) {
           this.stateService.showToast(`Vui lòng xác nhận phê duyệt (Approve) chi tiêu ${formattedCost} ${tokenSymbol}...`, 'warning');
-          const approveTx = await tokenContract['approve'](comp.funding_address, cost, gasOverrides);
+          const approveTx = await this.stateService.executeContractTx(
+            (overrides) => tokenContract['approve'](comp.funding_address, cost, overrides),
+            { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+          );
           await approveTx.wait();
           this.stateService.showToast(`Đã phê duyệt thành công! Tiến hành giao dịch mua ${this.stateService.currentCompanyTokenSymbol()}...`, 'warning');
         }
 
         this.stateService.showToast(`Đang gửi giao dịch mua ${this.stateService.currentCompanyTokenSymbol()} (${formattedCost} ${tokenSymbol})...`, 'warning');
-        // Đối với ERC20, không gửi BNB kèm theo (value = 0)
-        const tx = await financeContract['buyShares'](onchainRoundId, tokenAmount, {
-          value: 0,
-          ...gasOverrides
-        });
+        const tx = await this.stateService.executeContractTx(
+          (overrides) => financeContract['buyShares'](onchainRoundId, tokenAmount, { value: 0, ...overrides }),
+          { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+        );
         this.stateService.showToast('Giao dịch đang chờ xác nhận từ mạng lưới...', 'warning');
         await tx.wait();
       } else {
-        // FLOW THANH TOÁN BẰNG BNB (NATIVE)
         const formattedCost = ethers.formatEther(cost);
         this.stateService.showToast(`Chi phí cần thanh toán: ${formattedCost} BNB. Đang gửi giao dịch...`, 'warning');
         
-        const tx = await financeContract['buyShares'](onchainRoundId, tokenAmount, {
-          value: cost,
-          ...gasOverrides
-        });
+        const tx = await this.stateService.executeContractTx(
+          (overrides) => financeContract['buyShares'](onchainRoundId, tokenAmount, { value: cost, ...overrides }),
+          { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+        );
         this.stateService.showToast('Giao dịch đang chờ xác nhận từ mạng lưới...', 'warning');
         await tx.wait();
       }
@@ -290,9 +289,12 @@ export class FundingComponent implements OnInit {
 
       const signer = await this.stateService.getSigner();
       const financeContract = new Contract(comp.funding_address, FINANCE_MANAGER_ABI, signer);
-      const gasOverrides = await this.stateService.getGasOverrides(signer);
+      const targetChainId = Number(comp.chain_id || this.stateService.configuredChainId());
 
-      const tx = await financeContract['finalizeFundingRound'](round.onchain_round_id, gasOverrides);
+      const tx = await this.stateService.executeContractTx(
+        (overrides) => financeContract['finalizeFundingRound'](round.onchain_round_id, overrides),
+        { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+      );
       this.stateService.showToast('Giao dịch đang chờ xác nhận...', 'warning');
       await tx.wait();
 
@@ -358,9 +360,12 @@ export class FundingComponent implements OnInit {
 
       const signer = await this.stateService.getSigner();
       const financeContract = new Contract(comp.funding_address, FINANCE_MANAGER_ABI, signer);
-      const gasOverrides = await this.stateService.getGasOverrides(signer);
+      const targetChainId = Number(comp.chain_id || this.stateService.configuredChainId());
 
-      const tx = await financeContract['cancelFundingRound'](round.onchain_round_id, gasOverrides);
+      const tx = await this.stateService.executeContractTx(
+        (overrides) => financeContract['cancelFundingRound'](round.onchain_round_id, overrides),
+        { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+      );
       this.stateService.showToast('Giao dịch đang chờ xác nhận...', 'warning');
       await tx.wait();
 
@@ -412,20 +417,26 @@ export class FundingComponent implements OnInit {
       const shareToken = updatedRoundInfo.shareToken;
       const paymentToken = updatedRoundInfo.paymentToken;
 
-      const gasOverrides = await this.stateService.getGasOverrides(signer);
+      const targetChainId = Number(comp.chain_id || this.stateService.configuredChainId());
 
       this.stateService.showToast('Vui lòng phê duyệt (Approve) trả lại token cổ phần cho contract...', 'warning');
       const shareTokenContract = new Contract(shareToken, ERC20_ABI, signer);
       
       const allowance = await shareTokenContract['allowance'](userAddress, comp.funding_address);
       if (BigInt(allowance) < BigInt(shares)) {
-        const approveTx = await shareTokenContract['approve'](comp.funding_address, shares, gasOverrides);
+        const approveTx = await this.stateService.executeContractTx(
+          (overrides) => shareTokenContract['approve'](comp.funding_address, shares, overrides),
+          { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+        );
         await approveTx.wait();
         this.stateService.showToast('Phê duyệt thành công! Tiến hành nhận lại tiền hoàn trả...', 'warning');
       }
 
       this.stateService.showToast('Đang gửi giao dịch rút tiền hoàn trả...', 'warning');
-      const tx = await financeContract['claimRefund'](round.onchain_round_id, gasOverrides);
+      const tx = await this.stateService.executeContractTx(
+        (overrides) => financeContract['claimRefund'](round.onchain_round_id, overrides),
+        { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+      );
       this.stateService.showToast('Giao dịch đang chờ xác nhận...', 'warning');
       await tx.wait();
 
@@ -475,14 +486,14 @@ export class FundingComponent implements OnInit {
       this.stateService.isLoading.set(true);
       this.stateService.showToast('Đang gửi yêu cầu claim cổ tức lên blockchain...', 'warning');
 
-      // 1. Lấy signer và khởi tạo contract FinanceManager
       const signer = await this.stateService.getSigner();
       const financeContract = new Contract(comp.funding_address, FINANCE_MANAGER_ABI, signer);
+      const targetChainId = Number(comp.chain_id || this.stateService.configuredChainId());
 
-      const gasOverrides = await this.stateService.getGasOverrides(signer);
-
-      // 2. Gọi hàm claimDividend on-chain
-      const tx = await financeContract['claimDividend'](dividend.id, gasOverrides);
+      const tx = await this.stateService.executeContractTx(
+        (overrides) => financeContract['claimDividend'](dividend.id, overrides),
+        { chainId: targetChainId, skipSuccessModal: true, skipErrorToast: true }
+      );
 
       this.stateService.showToast('Giao dịch claim đang chờ xác nhận từ mạng lưới...', 'warning');
       await tx.wait();

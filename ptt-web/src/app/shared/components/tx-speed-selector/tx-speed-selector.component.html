@@ -35,7 +35,7 @@
           min="1"
           max="10"
           [ngModel]="stateService.gasMultiplier()"
-          (ngModelChange)="stateService.gasMultiplier.set($event)"
+          (ngModelChange)="onMultiplierChange($event)"
           class="w-12 bg-transparent text-right font-black focus:outline-none text-slate-800 dark:text-white"
         />
         <span class="text-slate-400">x</span>
